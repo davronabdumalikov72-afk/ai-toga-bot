@@ -1,0 +1,4 @@
+python-telegram-bot>=21,<23
+openai>=1.40,<3
+requests>=2.32
+openpyxl>=3.1
