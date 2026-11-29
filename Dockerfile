@@ -11,6 +11,5 @@ COPY bot.py storage.py limiter.py gemini.py claude.py files.py content.py ./
 
 RUN useradd -m bot && mkdir /data && chown bot /data
 USER bot
-VOLUME /data
 
 CMD ["python", "bot.py"]
