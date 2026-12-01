@@ -49,6 +49,8 @@ def test_key_in_header_and_request_shape():
     calls = {}
 
     class Resp:
+        ok = True
+
         def raise_for_status(self):
             pass
 
@@ -65,3 +67,23 @@ def test_key_in_header_and_request_shape():
     assert "SECRET" not in calls["url"]
     assert calls["kw"]["headers"]["x-api-key"] == "SECRET"
     assert calls["kw"]["json"]["max_tokens"] > 0
+
+
+def test_api_error_carries_status_and_message():
+    from claude import ClaudeError
+
+    class Resp:
+        ok = False
+        status_code = 401
+
+        def json(self):
+            return {"error": {"type": "authentication_error", "message": "invalid x-api-key"}}
+
+    class Session:
+        def post(self, url, **kw):
+            return Resp()
+
+    with pytest.raises(ClaudeError) as e:
+        ask_claude([{"role": "user", "content": "x"}], "BAD", session=Session())
+    assert e.value.status == 401
+    assert "invalid x-api-key" in str(e.value)
