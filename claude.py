@@ -9,6 +9,22 @@ ANTHROPIC_VERSION = "2023-06-01"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 
 
+class ClaudeError(Exception):
+    """Anthropic API xatosi: HTTP status va API qaytargan xabar bilan."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(f"Claude API xatosi {status}: {message}")
+        self.status = status
+        self.message = message
+
+
+def _api_message(response) -> str:
+    try:
+        return response.json()["error"]["message"]
+    except Exception:
+        return (getattr(response, "text", "") or "")[:300]
+
+
 def _blocks(content) -> list[dict]:
     if isinstance(content, str):
         return [{"type": "text", "text": content}]
@@ -76,5 +92,6 @@ def ask_claude(
         json=build_request(messages, model),
         timeout=120,
     )
-    response.raise_for_status()
+    if not response.ok:
+        raise ClaudeError(response.status_code, _api_message(response))
     return parse_answer(response.json())

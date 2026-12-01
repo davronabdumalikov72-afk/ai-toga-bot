@@ -15,7 +15,7 @@ from telegram.ext import (
     filters,
 )
 
-from claude import DEFAULT_MODEL, ask_claude
+from claude import DEFAULT_MODEL, ClaudeError, ask_claude
 from content import text_of, to_openai
 from files import FileError, classify, extract_text
 from gemini import ask_gemini
@@ -54,6 +54,18 @@ DEFAULT_QUESTIONS = {
     "pdf": "Bu hujjatning qisqacha mazmunini bering.",
     "excel": "Bu jadvaldagi ma'lumotlarni tahlil qilib, asosiy xulosalarni bering.",
     "csv": "Bu jadvaldagi ma'lumotlarni tahlil qilib, asosiy xulosalarni bering.",
+}
+
+CLAUDE_ERROR_DEFAULT = (
+    "Claude xizmati xato qaytardi. Birozdan keyin urinib ko‘ring. "
+    "Muammo davom etsa, bot egasiga log'ni ko‘rsating."
+)
+CLAUDE_ERROR_HINTS = {
+    401: "Claude API kaliti noto‘g‘ri (ANTHROPIC_API_KEY). Bot egasi uni tekshirsin.",
+    403: "Claude API kalitiga ruxsat yo‘q. Bot egasi kalit sozlamalarini tekshirsin.",
+    404: "Claude modeli topilmadi (CLAUDE_MODEL). Bot egasi model nomini tekshirsin.",
+    413: "Fayl Claude uchun juda katta. Kichikroq fayl yuboring.",
+    429: "Claude hisobida limit yoki kredit tugagan. Bot egasi tekshirsin.",
 }
 
 openai_client = AsyncOpenAI(api_key=OPENAI_API_KEY) if OPENAI_API_KEY else None
@@ -109,6 +121,9 @@ async def get_ai_answer(
             answer = await asyncio.to_thread(
                 ask_claude, messages, ANTHROPIC_API_KEY, CLAUDE_MODEL
             )
+        except ClaudeError as e:
+            logging.error("Claude request failed: %s", e)
+            return CLAUDE_ERROR_HINTS.get(e.status, CLAUDE_ERROR_DEFAULT)
         except Exception:
             logging.exception("Claude request failed")
     elif openai_client:
